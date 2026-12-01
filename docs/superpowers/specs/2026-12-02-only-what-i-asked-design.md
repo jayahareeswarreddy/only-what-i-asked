@@ -1,7 +1,7 @@
-# no-drive-by — design
+# only-what-i-asked — design
 
 Date: 2026-12-02
-Status: draft, awaiting approval
+Status: approved by user 2026-12-02 (name, trigger, approach B, all 8 patterns)
 
 ## Intent
 
@@ -11,7 +11,7 @@ strip comments, weaken tests, and leave old code wrapped in guards instead of re
 Users usually notice only in the diff, or not at all. Rules in CLAUDE.md / AGENTS.md alone
 are widely reported to be ignored.
 
-`no-drive-by` is an agent skill plus a small checker script. The agent declares the scope
+`only-what-i-asked` is an agent skill plus a small checker script. The agent declares the scope
 of the task before editing; after editing, the script compares the actual diff against that
 scope and flags drive-by changes mechanically. The agent must revert or justify each flag,
 and moves anything it *wanted* to change into a "suggested follow-ups" list instead of doing it.
@@ -19,6 +19,32 @@ and moves anything it *wanted* to change into a "suggested follow-ups" list inst
 Why: the user hits this constantly and wants it fixed for themselves and for others. It is
 also a public portfolio project, so it should be easy to install, easy to understand in
 10 seconds from the README, and credible (tested, sourced).
+
+### Positioning and discoverability
+
+The user wants the repo to come up first when people search for a fix. The closest existing
+project, `lennney/stop-that-shit` (~4.1k stars, Codex-first, Chinese-first), owns the phrase
+"AI scope creep" and works through prompts/hooks that tell the agent to do less. It does not
+inspect the resulting diff. `only-what-i-asked` therefore positions on **verifying the diff**:
+it catches out-of-scope files, deleted comments and weakened tests whatever the agent claims.
+Discoverability plan:
+
+- Name mirrors the complaint users type ("changes I didn't ask for").
+- Repo description and topics carry the agent names (claude-code, codex, cursor, openclaw,
+  gemini-cli, agent-skills) plus the concrete symptoms (deleted comments, deleted tests,
+  unrequested changes, diff check).
+- README section headings use the exact search phrasings found in the research, e.g.
+  "Claude Code keeps changing files I didn't ask for", "Cursor deleted my comments",
+  "AI agent deleted my tests to make them pass".
+- README links to the public reports (patterns table) and states plainly how it differs
+  from prompt-only guards.
+
+### Trigger
+
+Automatic on every code-editing task (user decision). The SKILL.md description is written to
+trigger whenever the agent is about to modify existing files in a git repository. Trivial
+single-line edits the user dictated exactly (e.g. "fix the typo on line 3") skip the
+start/check cycle; everything else runs it.
 
 ## Goals
 
@@ -57,7 +83,7 @@ also a public portfolio project, so it should be easy to install, easy to unders
 - Agents run on Windows, macOS, Linux; the script must avoid shell-isms and use `git` via
   subprocess with argument lists.
 - The script never modifies the user's files, index, or stashes. It only reads.
-- State lives in `.no-drive-by/` at the repo root, and the script adds that folder to
+- State lives in `.owia/` at the repo root, and the script adds that folder to
   `.git/info/exclude` (local-only, never touches the user's `.gitignore`).
 
 ## Approaches considered
@@ -76,12 +102,12 @@ User picked B and delegated the remaining how.
 ### Workflow the skill enforces
 
 1. **Declare scope** before the first edit:
-   `python scripts/ndb.py start --task "<one line>" --allow <paths/globs>... [--allow-new <globs>] [--allow-tests] [--test-cmd "<cmd>"]`
+   `python scripts/owia.py start --task "<one line>" --allow <paths/globs>... [--allow-new <globs>] [--allow-tests] [--test-cmd "<cmd>"]`
    The agent restates the task to the user in one line along with the allowed files.
 2. **Edit.** If the agent discovers another file truly must change to complete the task,
-   it widens scope explicitly (`ndb.py allow <path> --why "..."`), which is recorded and shown
-   in the final report. Things it merely *wants* to improve go to `ndb.py note "<suggestion>"`.
-3. **Check** after editing: `python scripts/ndb.py check`. Exit 0 clean, 1 warnings, 2 errors.
+   it widens scope explicitly (`owia.py allow <path> --why "..."`), which is recorded and shown
+   in the final report. Things it merely *wants* to improve go to `owia.py note "<suggestion>"`.
+3. **Check** after editing: `python scripts/owia.py check`. Exit 0 clean, 1 warnings, 2 errors.
 4. **Resolve** every finding: revert the hunk, or justify it in one line in the final report.
    Errors must be reverted or the scope widened with the user's OK.
 5. **Report** to the user: what changed (files, +/- lines), any widened scope with reasons,
@@ -107,13 +133,13 @@ Output: compact human-readable text by default (one line per finding with `file:
 
 ### Packaging & distribution (for reach / stars)
 
-- Repo layout: `skills/no-drive-by/` (SKILL.md, `scripts/ndb.py`, `references/patterns.md`
+- Repo layout: `skills/only-what-i-asked/` (SKILL.md, `scripts/owia.py`, `references/patterns.md`
   with the 8 patterns and public sources), `tests/`, `README.md`, `LICENSE` (MIT),
   `install.sh` + `install.ps1`, Claude Code plugin marketplace manifest
   (`.claude-plugin/`) for `claude plugin install`.
 - Installer copies the skill to every agent dir it finds: `~/.claude/skills`,
   `~/.agents/skills` (Codex), OpenClaw's skills dir, and prints what it did.
-- README: one-sentence pitch, a before/after terminal capture of `ndb check` catching a real
+- README: one-sentence pitch, a before/after terminal capture of `owia check` catching a real
   drive-by diff, the 8-patterns table with source links, 3-line install per agent, FAQ
   ("does it block edits?" "non-git?").
 - Tests: stdlib `unittest`, one fixture git repo per pattern plus a clean-diff case to guard
@@ -122,15 +148,16 @@ Output: compact human-readable text by default (one line per finding with `file:
 ## Decided by the user
 
 - Approach B; cover all 8 patterns; build for broad usefulness and GitHub stars.
+- Name `only-what-i-asked`; runs automatically on every code edit.
 
 ## Calls I made (check these)
 
-- Name `no-drive-by`, CLI file `ndb.py` (renameable before publishing).
+- CLI file `owia.py`, state dir `.owia/`.
 - Python stdlib over Node: present on nearly every dev machine and in agent sandboxes.
 - Baseline = working tree at `start` (via `git stash create` + untracked list), not HEAD.
 - Only out-of-scope files, new unallowed files, test weakening and test regressions are errors.
 - MIT license.
-- Project folder: `jaya-github/no-drive-by/`, its own git repo; nothing is pushed to GitHub
+- Project folder: `jaya-github/only-what-i-asked/`, its own git repo; nothing is pushed to GitHub
   without the user's go-ahead.
 
 ## Left to the builder
