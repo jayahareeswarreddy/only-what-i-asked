@@ -1,0 +1,11 @@
+{
+  "description": "only-what-i-asked: remind at session start; run the scope check before the agent finishes",
+  "hooks": {
+    "SessionStart": [
+      {"matcher": "startup|resume|clear|compact", "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scope_hook.py\" session 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/hooks/scope_hook.py\" session"}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scope_hook.py\" stop 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/hooks/scope_hook.py\" stop"}]}
+    ]
+  }
+}

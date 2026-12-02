@@ -65,6 +65,8 @@ claude plugin marketplace add jayahareeswarreddy/only-what-i-asked
 claude plugin install only-what-i-asked@only-what-i-asked
 ```
 
+The plugin also installs **hooks**: a session-start reminder, and a stop-time scope check that keeps the agent working while `owia.py check` reports errors. That makes the plugin the most reliable way to use this in Claude Code.
+
 **Claude Code, Codex, OpenClaw** (installer, copies the skill to every agent it finds):
 
 ```bash
