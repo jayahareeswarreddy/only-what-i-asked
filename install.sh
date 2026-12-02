@@ -51,4 +51,9 @@ for t in "${TARGETS[@]}"; do
   echo "installed: $dest"
 done
 
-[ "$DRY" -eq 1 ] || echo "Done. Start a new agent session to pick up the skill."
+if [ "$DRY" -ne 1 ]; then
+  echo "Done. Start a new agent session to pick up the skill."
+  echo
+  echo "To make it run on every edit, add this line to ~/.claude/CLAUDE.md and/or ~/.codex/AGENTS.md:"
+  echo "  Before editing any file, use the only-what-i-asked skill: declare the scope, make the change, run its check, and resolve every finding."
+fi

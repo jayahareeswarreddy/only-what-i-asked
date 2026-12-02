@@ -1,6 +1,6 @@
 ---
 name: only-what-i-asked
-description: Keeps your changes to exactly what the user asked for. Use it automatically before every edit to existing files in a git repository (bug fixes, features, refactors the user requested, config changes), in any coding agent. Declares the scope first, then checks the real diff for drive-by changes - files nobody mentioned, unrequested refactors, deleted comments, weakened or skipped tests, unrequested new files, and old code left behind guards - and makes you revert or justify each one.
+description: You MUST use this before editing, creating or deleting any file in a git repository - bug fixes, features, refactors, config changes, test fixes - even when the change looks small or obvious. Skip it only when the user dictated one exact tiny edit. It keeps your changes to exactly what the user asked for - declare the scope first, then a script checks the real diff for drive-by changes (files nobody mentioned, unrequested refactors, deleted comments, weakened or skipped tests, unrequested new files, old code left behind guards) and you revert or justify each one.
 license: MIT
 ---
 

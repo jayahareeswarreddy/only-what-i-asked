@@ -14,8 +14,10 @@ class SkillMdTests(unittest.TestCase):
         self.assertIn("name: only-what-i-asked", front)
         desc = re.search(r"^description:\s*(.+)$", front, re.M).group(1)
         self.assertLessEqual(len(desc), 1024)
-        self.assertIn("every", desc)
-        self.assertIn("edit", desc)
+        # Real-agent test (Claude Code, Opus) skipped a softer "Use it automatically..."
+        # description; imperative "MUST ... before" wording is what agents act on.
+        self.assertTrue(desc.startswith("You MUST use this before"), desc[:60])
+        self.assertIn("git repository", desc)
         self.assertLessEqual(len(body.splitlines()), 150)
 
         help_text = run_cli(ROOT, "--help").stdout

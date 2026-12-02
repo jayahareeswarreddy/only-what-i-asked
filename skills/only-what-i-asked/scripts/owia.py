@@ -84,7 +84,7 @@ def cmd_check(args):
     root = _root()
     sc = scope_mod.load(root)
     head = gitio.snapshot(root)
-    changes = gitio.changed_files(root, sc.baseline, head)
+    changes = [c for c in gitio.changed_files(root, sc.baseline, head) if not checks.is_artifact(c.path)]
     hunks = {c.path: gitio.hunks(root, sc.baseline, head, c.path, c.old_path)
              for c in changes if not c.binary and c.status != "D"}
     limits = checks.Limits(args.max_hunks, args.max_removed, args.max_added)
@@ -94,7 +94,7 @@ def cmd_check(args):
     if sc.test_cmd:
         findings += tests_run.check_regression(sc.tests_passed_at_start,
                                                tests_run.run_tests(sc.test_cmd, root))
-    stats = gitio.numstat(root, sc.baseline, head)
+    stats = {p: v for p, v in gitio.numstat(root, sc.baseline, head).items() if not checks.is_artifact(p)}
     render = report.render_json if args.json else report.render_text
     print(render(findings, sc, changes, stats))
     return report.exit_code(findings)
@@ -134,7 +134,21 @@ def build_parser():
     return p
 
 
+def _fix_stdio():
+    # Agents read our output through a pipe and expect UTF-8; on Windows Python
+    # would write cp1252 there. On a real terminal keep its encoding, but never
+    # crash on characters it cannot show.
+    for stream in (sys.stdout, sys.stderr):
+        if not hasattr(stream, "reconfigure"):
+            continue
+        if stream.isatty():
+            stream.reconfigure(errors="replace")
+        else:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None):
+    _fix_stdio()
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)

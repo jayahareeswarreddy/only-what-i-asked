@@ -39,5 +39,10 @@ foreach ($t in $targets) {
     Get-ChildItem -Path $dest -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
     Write-Output "installed: $dest"
 }
-if (-not $DryRun) { Write-Output 'Done. Start a new agent session to pick up the skill.' }
+if (-not $DryRun) {
+    Write-Output 'Done. Start a new agent session to pick up the skill.'
+    Write-Output ''
+    Write-Output 'To make it run on every edit, add this line to ~/.claude/CLAUDE.md and/or ~/.codex/AGENTS.md:'
+    Write-Output '  Before editing any file, use the only-what-i-asked skill: declare the scope, make the change, run its check, and resolve every finding.'
+}
 exit 0

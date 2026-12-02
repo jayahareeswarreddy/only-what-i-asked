@@ -83,7 +83,23 @@ cd only-what-i-asked
 
 For an agent without skill support (for example Cursor rules or Aider), paste the workflow from [SKILL.md](skills/only-what-i-asked/SKILL.md) into its rules file. The checker is a plain CLI and works anywhere.
 
-Start a new agent session afterwards. The skill switches on by itself whenever the agent is about to edit files.
+Start a new agent session afterwards.
+
+### Make it run on every edit (recommended)
+
+Agents decide for themselves when to load a skill, and on a small, "obvious" fix they often skip it. We tested this with Claude Code (Opus 5.5): without a rule, it fixed the bug without loading the skill in 2 of 2 runs. With this one line in the agent's instruction file, it used the skill, declared the scope, ran the check and reported the result:
+
+```markdown
+Before editing any file, use the only-what-i-asked skill: declare the scope, make the change, run its check, and resolve every finding.
+```
+
+| Agent | Put the line in |
+|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` (all projects) or `CLAUDE.md` in a repo |
+| Codex | `~/.codex/AGENTS.md` (all projects) or `AGENTS.md` in a repo |
+| OpenClaw and other `AGENTS.md` readers | `AGENTS.md` in a repo |
+
+The installers print this line for you, but they never edit your instruction files.
 
 ## How it works
 

@@ -93,3 +93,32 @@ class CheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealWorldRegressionTests(unittest.TestCase):
+    """Found by running Claude Code with the skill on a real repo (no .gitignore)."""
+
+    def test_build_and_cache_artifacts_ignored(self):
+        root = started()
+        write(root, "calc.py", CALC.replace("return a+b", "return a + b + 0"))
+        write(root, "__pycache__/calc.cpython-313.pyc", b"\x00\x01")
+        write(root, "tests/__pycache__/t.cpython-313-pytest-8.0.0.pyc", b"\x00")
+        write(root, ".pytest_cache/v/cache/lastfailed", "{}")
+        write(root, "node_modules/left-pad/index.js", "module.exports = 1\n")
+        write(root, ".DS_Store", b"\x00")
+        r = run_cli(root, "check")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn("pycache", r.stdout)
+
+    def test_output_is_utf8_when_piped(self):
+        import os
+        import subprocess
+        from helpers import CLI
+        root = make_repo({"calc.py": CALC})
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+        task = "fix ünïcode — 修正"
+        subprocess.run([sys.executable, str(CLI), "start", "--task", task, "--allow", "calc.py"],
+                       cwd=str(root), capture_output=True, env=env, check=True)
+        out = subprocess.run([sys.executable, str(CLI), "check"], cwd=str(root),
+                             capture_output=True, env=env).stdout
+        self.assertIn(task, out.decode("utf-8"))  # strict decode: must be valid UTF-8
