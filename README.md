@@ -155,6 +155,10 @@ python examples/run_demo.py
 
 CI runs on Linux, macOS and Windows. Issues and pull requests are welcome, especially new false-positive or false-negative cases. Please include a failing test.
 
+## Part of a series
+
+Next in the series: [where-we-left-off](https://github.com/jayahareeswarreddy/where-we-left-off), which makes agents continue where you left off between sessions.
+
 ## License
 
 MIT
