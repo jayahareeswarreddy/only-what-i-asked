@@ -22,6 +22,16 @@ class SnapshotTests(unittest.TestCase):
         gitio.snapshot(root)
         self.assertEqual(git(root, "status", "--porcelain"), before)
 
+    def test_snapshot_sees_same_size_edit_made_immediately(self):
+        # Racy-git: an edit in the same second as the index write, with the
+        # same file size, must still be seen.
+        for _ in range(15):
+            root = make_repo({"f.txt": "a\n"})
+            base = head_tree(root)
+            write(root, "f.txt", "b\n")
+            changes = gitio.changed_files(root, base, gitio.snapshot(root))
+            self.assertEqual([c.path for c in changes], ["f.txt"])
+
     def test_snapshot_skips_owia_state_dir(self):
         root = make_repo({"a.txt": "a\n"})
         write(root, ".owia/scope.json", "{}")

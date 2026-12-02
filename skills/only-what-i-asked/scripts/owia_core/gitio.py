@@ -49,7 +49,10 @@ def snapshot(root: Path) -> str:
     os.close(fd)
     try:
         if real_index.exists():
-            shutil.copyfile(str(real_index), tmp)  # reuse stat cache: fast on big repos
+            # Reuse the stat cache (fast on big repos). copy2 keeps the index's
+            # mtime: git compares it with file mtimes to detect "racy" entries
+            # (same-second, same-size edits); a fresh mtime would hide them.
+            shutil.copy2(str(real_index), tmp)
         else:
             os.remove(tmp)
         env = dict(os.environ, GIT_INDEX_FILE=tmp)
