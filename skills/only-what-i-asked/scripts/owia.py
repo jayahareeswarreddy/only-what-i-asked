@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""only-what-i-asked: keep a coding agent's changes to what the user asked for.
+
+  owia.py start --task "fix login redirect" --allow src/auth.py [--allow-new ...] [--allow-tests] [--test-cmd "..."]
+  owia.py allow <path> --why "<reason this file must change>"
+  owia.py note "<improvement you noticed but did not make>"
+  owia.py status
+  owia.py check [--json]
+
+Exit codes for check: 0 clean, 1 warnings, 2 errors, 3 setup problem.
+"""
+import argparse
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # works under python -I
+
+from owia_core import gitio, scope as scope_mod  # noqa: E402
+
+SETUP_ERROR = 3
+
+
+def _root():
+    return gitio.find_root(Path.cwd())
+
+
+def cmd_start(args):
+    root = _root()
+    scope_mod.ensure_excluded(root)
+    sc = scope_mod.Scope(
+        task=args.task,
+        allow=[scope_mod.normalise(p) for p in args.allow],
+        allow_new=[scope_mod.normalise(p) for p in args.allow_new],
+        allow_tests=args.allow_tests,
+        test_cmd=args.test_cmd,
+        baseline=gitio.snapshot(root),
+        created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+    scope_mod.save(root, sc)
+    print("Scope set: %s" % sc.task)
+    print("Allowed to change: %s" % ", ".join(sc.allow))
+    if sc.allow_new:
+        print("Allowed to create: %s" % ", ".join(sc.allow_new))
+    return 0
+
+
+def cmd_allow(args):
+    root = _root()
+    sc = scope_mod.load(root)
+    sc.widened.append({"path": scope_mod.normalise(args.path), "why": args.why})
+    scope_mod.save(root, sc)
+    print("Scope widened: %s (%s)" % (args.path, args.why))
+    return 0
+
+
+def cmd_note(args):
+    root = _root()
+    sc = scope_mod.load(root)
+    sc.notes.append(args.text)
+    scope_mod.save(root, sc)
+    print("Noted for follow-up (not changed): %s" % args.text)
+    return 0
+
+
+def cmd_status(args):
+    sc = scope_mod.load(_root())
+    print("Task: %s" % sc.task)
+    print("Allowed: %s" % ", ".join(sc.allow))
+    if sc.allow_new:
+        print("Allowed new: %s" % ", ".join(sc.allow_new))
+    for w in sc.widened:
+        print("Widened: %s (%s)" % (w["path"], w["why"]))
+    for n in sc.notes:
+        print("Follow-up: %s" % n)
+    return 0
+
+
+def cmd_check(args):
+    raise NotImplementedError
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="owia.py", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("start", help="declare the scope before the first edit")
+    s.add_argument("--task", required=True, help="the user's request in one line")
+    s.add_argument("--allow", nargs="+", required=True, help="files, dirs (end with /) or globs that may change")
+    s.add_argument("--allow-new", nargs="*", default=[], help="paths/globs where new files may be created")
+    s.add_argument("--allow-tests", action="store_true", help="the task is about tests: allow deleting/skipping them")
+    s.add_argument("--test-cmd", help="test command to run at start and at check")
+    s.set_defaults(func=cmd_start)
+
+    a = sub.add_parser("allow", help="widen the scope with a reason")
+    a.add_argument("path")
+    a.add_argument("--why", required=True)
+    a.set_defaults(func=cmd_allow)
+
+    n = sub.add_parser("note", help="record an improvement you will NOT make")
+    n.add_argument("text")
+    n.set_defaults(func=cmd_note)
+
+    st = sub.add_parser("status", help="show the current scope")
+    st.set_defaults(func=cmd_status)
+
+    c = sub.add_parser("check", help="compare the diff with the scope")
+    c.add_argument("--json", action="store_true")
+    c.add_argument("--max-hunks", type=int, default=3)
+    c.add_argument("--max-removed", type=int, default=80)
+    c.add_argument("--max-added", type=int, default=150)
+    c.set_defaults(func=cmd_check)
+    return p
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except gitio.GitError as e:
+        print("only-what-i-asked: %s" % e, file=sys.stderr)
+        return SETUP_ERROR
+    except FileNotFoundError:
+        print("only-what-i-asked: no scope declared — run: owia.py start --task ... --allow ...",
+              file=sys.stderr)
+        return SETUP_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())

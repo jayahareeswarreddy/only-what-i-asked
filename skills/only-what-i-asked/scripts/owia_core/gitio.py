@@ -53,8 +53,9 @@ def snapshot(root: Path) -> str:
         else:
             os.remove(tmp)
         env = dict(os.environ, GIT_INDEX_FILE=tmp)
-        _git(root, "add", "-A", "--", ".", ":(exclude)%s" % STATE_DIR, env=env)
-        # A tracked .owia/ (unusual) must not leak into the snapshot either.
+        _git(root, "add", "-A", env=env)
+        # .owia/ is normally ignored via .git/info/exclude; strip it anyway in
+        # case it is not (e.g. a worktree, or the exclude file was edited).
         _git(root, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", STATE_DIR, env=env)
         return _git(root, "write-tree", env=env).strip()
     finally:
