@@ -88,3 +88,20 @@ class WarningTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFixWarningTests(unittest.TestCase):
+    def test_prose_comments_not_commented_out_code(self):  # review I2
+        for c in ["# for backwards compatibility", "# Retry on timeout (see issue #42)",
+                  "# if the cache is cold we refetch", "// from now on we use v2"]:
+            self.assertEqual(run("a.py" if c.startswith("#") else "a.ts", [h([], [(3, c)])]), [], c)
+
+    def test_nearby_hunks_count_as_one_edit(self):  # review I3
+        hunks = [h([(n, "rate%d" % n)], [(n, "tax_rate%d" % n)], start=n) for n in (1, 3, 5, 7)]
+        self.assertEqual(run("a.py", hunks), [])
+
+    def test_eol_changed_files_warn_once(self):  # review I7
+        f = check_warnings([FileChange("a.py", "M")], {"a.py": [h([(4, "x = 1")], [(4, "x = 2")])]},
+                           Limits(), eol_changed={"a.py"})
+        self.assertEqual(kinds(f), [("warn", 2)])
+        self.assertIn("line endings", f[0].message)

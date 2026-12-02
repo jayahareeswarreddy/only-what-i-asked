@@ -53,7 +53,7 @@ For every line:
 - **ERROR** - revert it. If the user's request genuinely requires it, ask the user before keeping it, then widen the scope with `owia.py allow` and check again.
 - **WARN** - revert it, or keep it and give a one-line reason in your final message. "Cleaner" or "more consistent" is not a reason; it belongs in a `note`.
 
-Revert a single file with `git checkout -- <path>` only if it had no changes before you started (the check output shows only your changes). Otherwise undo your hunk by editing. Re-run `check` until it has no errors and every warning is either gone or justified.
+To undo all your changes to a file, run `python <skill dir>/scripts/owia.py revert <path>`. It restores the file as it was at `start`, keeps any work the user had there, and removes files you created. Never use `git checkout`, `git restore` or `git stash` for this; they can destroy the user's uncommitted work. To undo one hunk, edit it back. Re-run `check` until it has no errors and every warning is either gone or justified.
 
 ## 4. Final message
 

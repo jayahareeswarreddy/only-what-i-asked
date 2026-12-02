@@ -103,10 +103,10 @@ The installers print this line for you, but they never edit your instruction fil
 
 ## How it works
 
-1. **`start`** stores a snapshot of your whole working tree (tracked and untracked files, minus ignored ones) as a git tree object, plus the declared scope in `.owia/scope.json`. Your index, stash, branches and files are never touched.
+1. **`start`** stores a snapshot of your whole working tree (tracked and untracked files, minus ignored ones) as a git tree object, plus the declared scope in `.owia/scope.json`. Your index, stash, branches and files are never touched. The only writes are `.owia/` and one line in `.git/info/exclude` that keeps `.owia/` out of `git status`.
 2. The agent edits. If a file outside the scope genuinely has to change, it runs `allow <path> --why "..."`. When it only wants to "improve" something, it runs `note "..."` and leaves the code alone.
 3. **`check`** snapshots again and diffs the two trees, so your own uncommitted work from before `start` is never blamed on the agent. It runs the 8 pattern checks and prints findings. It exits with 0 if clean, 1 for warnings and 2 for errors.
-4. The agent reverts or justifies each finding and ends with a summary for you: changed files, widened scope, kept warnings with reasons, and follow-up suggestions.
+4. The agent reverts each finding (`owia.py revert <path>` restores a file to its state at `start`) or justifies it and ends with a summary for you: changed files, widened scope, kept warnings with reasons, and follow-up suggestions.
 
 You can also use the CLI yourself:
 
@@ -149,7 +149,7 @@ Only four things are errors: out-of-scope files, unallowed new files, weakened t
 ## Development
 
 ```bash
-python -m unittest discover -s tests -v   # 54 tests, no dependencies
+python -m unittest discover -s tests -v   # 66 tests, no dependencies
 python examples/run_demo.py
 ```
 

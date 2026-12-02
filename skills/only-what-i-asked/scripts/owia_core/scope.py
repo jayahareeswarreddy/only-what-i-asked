@@ -5,7 +5,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from .gitio import STATE_DIR
+from .gitio import STATE_DIR, _git
 
 
 @dataclass
@@ -41,9 +41,8 @@ def load(root: Path) -> Scope:
 
 
 def ensure_excluded(root: Path) -> None:
-    exclude = Path(root) / ".git" / "info" / "exclude"
-    if not (Path(root) / ".git").is_dir():  # worktrees/submodules: .git is a file
-        return
+    # Ask git: in worktrees and submodules .git is a file, not a directory.
+    exclude = Path(root) / _git(root, "rev-parse", "--git-path", "info/exclude").strip()
     exclude.parent.mkdir(parents=True, exist_ok=True)
     text = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
     if STATE_DIR + "/" in text.splitlines():

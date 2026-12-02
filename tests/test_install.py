@@ -85,3 +85,10 @@ class PluginManifestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExecutableBitTests(unittest.TestCase):
+    def test_install_sh_is_executable_in_git(self):  # review I8
+        out = subprocess.run(["git", "ls-files", "-s", "install.sh"], cwd=str(ROOT),
+                             capture_output=True, text=True).stdout
+        self.assertTrue(out.startswith("100755"), out)

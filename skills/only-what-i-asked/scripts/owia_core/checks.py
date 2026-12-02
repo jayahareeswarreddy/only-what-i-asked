@@ -72,7 +72,17 @@ _TEST_FILE = re.compile(
     r"|Tests?\.(java|kt|cs)$"
     r"|_spec\.rb$"
 )
-_ASSERT = re.compile(r"\b(assert\w*|expect\(|should\b|require\.\w+\(|t\.(Error|Fatal)\w*\()")
+_ASSERT = re.compile(
+    r"\bassert\w*\s*(\(|\s|$)|\bexpect\(|\.should\b|\bshould\(|\brequire\.\w+\(|\bt\.(Error|Fatal)\w*\("
+)
+_STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`')
+_LINE_COMMENT = re.compile(r"(^|\s)(#|//).*$")
+
+
+def _is_assertion(text: str) -> bool:
+    """An assertion in code - not the word inside a string, test title or comment."""
+    code = _LINE_COMMENT.sub("", _STRING.sub('""', text))
+    return bool(_ASSERT.search(code))
 _SKIP = re.compile(
     r"@pytest\.mark\.(skip|xfail)|@unittest\.(skip|expectedFailure)|pytest\.skip\(|\.skipTest\("
     r"|\b(it|test|describe|context)\.(skip|only|todo)\("
@@ -102,9 +112,9 @@ def check_tests(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk]],
                 if _SKIP.search(text):
                     out.append(Finding(ERROR, 6, c.path, no,
                                        "test skipped/focused: %s" % text.strip()))
-                if _ASSERT.search(text):
+                if _is_assertion(text):
                     added_asserts += 1
-            removed_asserts += [(no, t) for no, t in h.removed if _ASSERT.search(t)]
+            removed_asserts += [(no, t) for no, t in h.removed if _is_assertion(t)]
         excess = len(removed_asserts) - added_asserts
         for no, text in removed_asserts[:max(excess, 0)]:
             out.append(Finding(ERROR, 6, c.path, no, "assertion removed: %s" % text.strip()))
@@ -151,9 +161,18 @@ _GUARD = re.compile(
     r"(?:False|false|0|None|null|nil|USE_\w+|\w*[Ll]egacy\w*|\w*LEGACY\w*|\w*_OLD\w*|OLD_\w*)"
     r"\s*\)?\s*(?::|\{|then)?\s*$"
 )
-_CODE_LIKE = re.compile(
-    r"[;{}]\s*$|\w+\s*\(.*\)\s*;?\s*$|^\s*(?:return|import|from|const|let|var|def|if|for|while)\b|\s=\s"
-)
+_CODE_LIKE = [
+    re.compile(r"[;{}]\s*$"),                                               # statement / block end
+    re.compile(r"^(?:return|import|const|let|var|def|class|func|fn)\s+\S"),  # declaration keywords
+    re.compile(r"^from\s+[\w.]+\s+import\b"),
+    re.compile(r"^(?:if|elif|for|while)\b.*:$"),                             # python block header
+    re.compile(r"^[\w.\[\]\"']+\s*[+\-*/]?=\s*[^=\s]"),                     # assignment
+    re.compile(r"^[\w.]+\([^()]*\)\s*;?$"),                                  # bare call: foo(a, b)
+]
+
+
+def _looks_like_code(body: str) -> bool:
+    return any(rx.search(body) for rx in _CODE_LIKE)
 
 
 def _norm(text: str) -> str:
@@ -184,12 +203,28 @@ def _def_name(text: str) -> Optional[str]:
     return next(g for g in m.groups() if g)
 
 
+def _edit_groups(hunks: List[Hunk], gap: int = 5) -> List[List[Hunk]]:
+    """-U0 splits at every unchanged line; hunks a few lines apart are one edit."""
+    groups: List[List[Hunk]] = []
+    for h in sorted(hunks, key=lambda x: x.new_start):
+        if groups:
+            prev = groups[-1][-1]
+            if h.new_start - (prev.new_start + max(prev.new_len, 1)) <= gap:
+                groups[-1].append(h)
+                continue
+        groups.append([h])
+    return groups
+
+
 def check_warnings(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk]],
-                   limits: Limits) -> List[Finding]:
+                   limits: Limits, eol_changed=frozenset()) -> List[Finding]:
     out: List[Finding] = []
     for c in changes:
         if c.binary or c.status not in ("M", "R", "T"):
             continue
+        if c.path in eol_changed:
+            out.append(Finding(WARN, 2, c.path, None,
+                               "line endings changed (CRLF/LF) - revert unless asked"))
         all_hunks = hunks_by_path.get(c.path, [])
         if not all_hunks:
             continue
@@ -204,10 +239,12 @@ def check_warnings(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk
             continue
 
         # P2: edits scattered across the file
-        if len(real) > limits.max_hunks:
-            parts = ["line %d%s" % (h.new_start, " (%s)" % h.context if h.context else "") for h in real]
-            out.append(Finding(WARN, 2, c.path, real[0].new_start,
-                               "%d separate edits — justify each or revert: %s" % (len(real), "; ".join(parts))))
+        groups = _edit_groups(real)
+        if len(groups) > limits.max_hunks:
+            parts = ["line %d%s" % (g[0].new_start, " (%s)" % g[0].context if g[0].context else "")
+                     for g in groups]
+            out.append(Finding(WARN, 2, c.path, groups[0][0].new_start,
+                               "%d separate edits - justify each or revert: %s" % (len(groups), "; ".join(parts))))
 
         removed = [(n, _norm(t)) for h in real for n, t in h.removed]
         added = [(n, _norm(t)) for h in real for n, t in h.added]
@@ -243,6 +280,6 @@ def check_warnings(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk
                 out.append(Finding(WARN, 8, c.path, n, "dead-code guard added: %s" % t.strip()))
                 continue
             body = _comment_body(t, prefixes)
-            if body and _CODE_LIKE.search(body):
+            if body and _looks_like_code(body):
                 out.append(Finding(WARN, 8, c.path, n, "commented-out code added: %s" % t.strip()[:80]))
     return out

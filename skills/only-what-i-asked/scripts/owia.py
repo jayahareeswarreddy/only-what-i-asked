@@ -4,6 +4,7 @@
   owia.py start --task "fix login redirect" --allow src/auth.py [--allow-new ...] [--allow-tests] [--test-cmd "..."]
   owia.py allow <path> --why "<reason this file must change>"
   owia.py note "<improvement you noticed but did not make>"
+  owia.py revert <path> [<path> ...]   # undo your changes to these files only
   owia.py status
   owia.py check [--json]
 
@@ -26,13 +27,34 @@ def _root():
     return gitio.find_root(Path.cwd())
 
 
+def _to_root_rel(raw, root):
+    """Accept absolute, cwd-relative or root-relative paths; store root-relative."""
+    p = raw.replace("\\", "/")
+    trailing = "/" if p.endswith("/") else ""
+    cwd = Path.cwd().resolve()
+    root = Path(root).resolve()
+    cand = None
+    if os.path.isabs(p):
+        cand = Path(p)
+    elif cwd != root and (cwd / p).exists() and not (root / p).exists():
+        cand = cwd / p
+    if cand is not None:
+        try:
+            rel = os.path.relpath(str(cand.resolve()), str(root)).replace("\\", "/")
+            if not rel.startswith(".."):
+                return "" if rel == "." else rel.rstrip("/") + trailing
+        except ValueError:  # different drive on Windows
+            pass
+    return scope_mod.normalise(p)
+
+
 def cmd_start(args):
     root = _root()
     scope_mod.ensure_excluded(root)
     sc = scope_mod.Scope(
         task=args.task,
-        allow=[scope_mod.normalise(p) for p in args.allow],
-        allow_new=[scope_mod.normalise(p) for p in args.allow_new],
+        allow=[_to_root_rel(p, root) for p in args.allow],
+        allow_new=[_to_root_rel(p, root) for p in args.allow_new],
         allow_tests=args.allow_tests,
         test_cmd=args.test_cmd,
         baseline=gitio.snapshot(root),
@@ -52,7 +74,7 @@ def cmd_start(args):
 def cmd_allow(args):
     root = _root()
     sc = scope_mod.load(root)
-    sc.widened.append({"path": scope_mod.normalise(args.path), "why": args.why})
+    sc.widened.append({"path": _to_root_rel(args.path, root), "why": args.why})
     scope_mod.save(root, sc)
     print("Scope widened: %s (%s)" % (args.path, args.why))
     return 0
@@ -64,6 +86,23 @@ def cmd_note(args):
     sc.notes.append(args.text)
     scope_mod.save(root, sc)
     print("Noted for follow-up (not changed): %s" % args.text)
+    return 0
+
+
+def cmd_revert(args):
+    root = _root()
+    sc = scope_mod.load(root)
+    for raw in args.paths:
+        rel = _to_root_rel(raw, root)
+        target = Path(root) / rel
+        if gitio.exists_in(root, sc.baseline, rel):
+            gitio.restore(root, sc.baseline, rel)
+            print("reverted to the state at start: %s" % rel)
+        elif target.exists():
+            target.unlink()
+            print("removed (did not exist at start): %s" % rel)
+        else:
+            print("nothing to revert: %s" % rel)
     return 0
 
 
@@ -80,6 +119,12 @@ def cmd_status(args):
     return 0
 
 
+def _eol_changed(root, base, head):
+    plain = gitio.numstat(root, base, head)
+    no_cr = gitio.numstat(root, base, head, ignore_cr=True)
+    return {p for p, v in plain.items() if no_cr.get(p) != v}
+
+
 def cmd_check(args):
     root = _root()
     sc = scope_mod.load(root)
@@ -90,11 +135,12 @@ def cmd_check(args):
     limits = checks.Limits(args.max_hunks, args.max_removed, args.max_added)
     findings = (checks.check_scope(changes, sc)
                 + checks.check_tests(changes, hunks, sc)
-                + checks.check_warnings(changes, hunks, limits))
+                + checks.check_warnings(changes, hunks, limits, _eol_changed(root, sc.baseline, head)))
     if sc.test_cmd:
         findings += tests_run.check_regression(sc.tests_passed_at_start,
                                                tests_run.run_tests(sc.test_cmd, root))
-    stats = {p: v for p, v in gitio.numstat(root, sc.baseline, head).items() if not checks.is_artifact(p)}
+    stats = {p: v for p, v in gitio.numstat(root, sc.baseline, head, ignore_cr=True).items()
+             if not checks.is_artifact(p)}
     render = report.render_json if args.json else report.render_text
     print(render(findings, sc, changes, stats))
     return report.exit_code(findings)
@@ -121,6 +167,10 @@ def build_parser():
     n = sub.add_parser("note", help="record an improvement you will NOT make")
     n.add_argument("text")
     n.set_defaults(func=cmd_note)
+
+    rv = sub.add_parser("revert", help="undo your changes to files (keeps the user's earlier work)")
+    rv.add_argument("paths", nargs="+")
+    rv.set_defaults(func=cmd_revert)
 
     st = sub.add_parser("status", help="show the current scope")
     st.set_defaults(func=cmd_status)

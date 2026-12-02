@@ -122,3 +122,46 @@ class RealWorldRegressionTests(unittest.TestCase):
         out = subprocess.run([sys.executable, str(CLI), "check"], cwd=str(root),
                              capture_output=True, env=env).stdout
         self.assertIn(task, out.decode("utf-8"))  # strict decode: must be valid UTF-8
+
+
+class ReviewFixCliTests(unittest.TestCase):
+    def test_allow_relative_to_subdir_and_absolute(self):  # review I4
+        root = make_repo({"src/auth.py": "a = 1\n", "src/b.py": "b = 1\n"})
+        r = run_cli(root / "src", "start", "--task", "t", "--allow", "auth.py",
+                    str((root / "src" / "b.py").resolve()))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        data = json.loads((root / ".owia" / "scope.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["allow"], ["src/auth.py", "src/b.py"])
+        write(root, "src/auth.py", "a = 2\n")
+        self.assertEqual(run_cli(root, "check").returncode, 0)
+
+    def test_worktree_state_dir_is_ignored(self):  # review I5
+        from helpers import git
+        root = make_repo({"a.py": "a = 1\n"})
+        wt = Path(tempfile.mkdtemp()) / "wt"
+        git(root, "worktree", "add", "-q", str(wt))
+        self.assertEqual(run_cli(wt, "start", "--task", "t", "--allow", "a.py").returncode, 0)
+        self.assertNotIn(".owia", git(wt, "status", "--porcelain"))
+
+    def test_revert_restores_baseline_keeps_user_work(self):  # review I6
+        from helpers import git
+        root = make_repo({"calc.py": CALC, "utils.py": UTILS})
+        write(root, "utils.py", UTILS + "# user's own edit\n")
+        git(root, "add", "utils.py")
+        run_cli(root, "start", "--task", "t", "--allow", "calc.py")
+        write(root, "utils.py", "agent rewrote this\n")
+        write(root, "extra.py", "x = 1\n")
+        self.assertEqual(run_cli(root, "revert", "utils.py", "extra.py").returncode, 0)
+        self.assertEqual((root / "utils.py").read_text(encoding="utf-8"), UTILS + "# user's own edit\n")
+        self.assertFalse((root / "extra.py").exists())
+        self.assertIn("A  utils.py", git(root, "status", "--porcelain").replace("M  ", "A  "))
+        self.assertEqual(run_cli(root, "check").returncode, 0)
+
+    def test_line_ending_rewrite_with_one_real_change(self):  # review I7
+        body = "".join("v%d = %d\r\n" % (i, i) for i in range(200))
+        root = make_repo({"a.py": body})
+        run_cli(root, "start", "--task", "t", "--allow", "a.py")
+        write(root, "a.py", body.replace("\r\n", "\n").replace("v5 = 5", "v5 = 6"))
+        r = run_cli(root, "check")
+        self.assertIn("line endings", r.stdout)
+        self.assertNotIn("lines removed", r.stdout)

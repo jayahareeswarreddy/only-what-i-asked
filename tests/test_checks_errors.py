@@ -87,3 +87,16 @@ class TestFileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFixErrorTests(unittest.TestCase):
+    def test_renamed_should_test_title_not_flagged(self):  # review I1
+        path = "tests/cart.test.js"
+        h = hunk(removed=[(1, "it('should apply discount', () => {")],
+                 added=[(1, "it('applies discount', () => {")])
+        self.assertEqual(check_tests([FileChange(path, "M")], {path: [h]}, scope([path])), [])
+
+    def test_assert_word_inside_string_not_counted(self):  # review I1
+        path = "tests/test_x.py"
+        h = hunk(removed=[(3, 'def test_x():  # "asserts the total"')], added=[(3, "def test_x():")])
+        self.assertEqual(check_tests([FileChange(path, "M")], {path: [h]}, scope([path])), [])

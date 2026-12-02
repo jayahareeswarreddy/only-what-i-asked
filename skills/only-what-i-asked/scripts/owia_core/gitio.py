@@ -111,9 +111,10 @@ def _binary_paths(root, base, head):
     return out
 
 
-def numstat(root: Path, base: str, head: str) -> dict:
+def numstat(root: Path, base: str, head: str, ignore_cr: bool = False) -> dict:
     """{path: (added, removed)}; binary files count as (0, 0)."""
-    raw = _git(root, "diff", "--numstat", "-z", "-M", base, head)
+    extra = ["--ignore-cr-at-eol"] if ignore_cr else []
+    raw = _git(root, "diff", "--numstat", "-z", "-M", *extra, base, head)
     parts = raw.split("\0")
     out = {}
     i = 0
@@ -145,9 +146,10 @@ _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$")
 def hunks(root: Path, base: str, head: str, path: str, old_path: Optional[str] = None) -> List[Hunk]:
     if old_path and old_path != path:
         spec = ["%s:%s" % (base, old_path), "%s:%s" % (head, path)]
-        raw = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", *spec)
+        raw = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--ignore-cr-at-eol", *spec)
     else:
-        raw = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", base, head, "--", path)
+        raw = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--ignore-cr-at-eol",
+                   base, head, "--", path)
     out: List[Hunk] = []
     cur = None
     old_no = new_no = 0
@@ -169,3 +171,16 @@ def hunks(root: Path, base: str, head: str, path: str, old_path: Optional[str] =
             cur.added.append((new_no, line[1:]))
             new_no += 1
     return out
+
+
+def exists_in(root: Path, tree: str, path: str) -> bool:
+    try:
+        _git(root, "cat-file", "-e", "%s:%s" % (tree, path))
+        return True
+    except GitError:
+        return False
+
+
+def restore(root: Path, tree: str, path: str) -> None:
+    """Put one file back to its content in `tree`; the index is left alone."""
+    _git(root, "restore", "--source=%s" % tree, "--worktree", "--", ":(literal)%s" % path)
