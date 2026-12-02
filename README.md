@@ -160,6 +160,7 @@ CI runs on Linux, macOS and Windows. Issues and pull requests are welcome, espec
 ## Part of a series
 
 Next in the series: [where-we-left-off](https://github.com/jayahareeswarreddy/where-we-left-off), which makes agents continue where you left off between sessions.
+- [break-the-loop](https://github.com/jayahareeswarreddy/break-the-loop): stops agents retrying the same failing fix
 
 ## License
 
