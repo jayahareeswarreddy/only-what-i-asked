@@ -2,6 +2,8 @@
 
 **Stop Claude Code, Codex, Cursor and OpenClaw from changing what you didn't ask for.**
 
+![Demo: owia check catching 4 errors and 3 warnings in an agent diff](examples/demo.gif)
+
 You ask your coding agent to fix one bug. It also refactors a file you never mentioned, deletes a comment that explained a workaround, skips the test that was failing, and leaves the old code behind an `if USE_LEGACY:` flag. You find out in the diff, or in production.
 
 `only-what-i-asked` is an agent skill plus a small checker. Before editing, the agent declares which files the task needs. Afterwards, a script compares the **real diff** with that scope and flags every drive-by change. The agent then has to revert or justify each one. Ideas it had along the way go into a "suggested follow-ups" list for you to decide on, instead of into your code.
