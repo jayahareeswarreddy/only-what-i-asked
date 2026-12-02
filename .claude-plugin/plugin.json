@@ -1,0 +1,10 @@
+{
+  "name": "only-what-i-asked",
+  "description": "Stops coding agents from changing what you didn't ask for: checks the real diff for out-of-scope files, drive-by refactors, deleted comments and weakened tests",
+  "version": "0.1.0",
+  "author": { "name": "jayahareeswarreddy", "url": "https://github.com/jayahareeswarreddy" },
+  "homepage": "https://github.com/jayahareeswarreddy/only-what-i-asked",
+  "repository": "https://github.com/jayahareeswarreddy/only-what-i-asked",
+  "license": "MIT",
+  "keywords": ["scope", "diff", "guardrails", "code-review", "agent-skills"]
+}

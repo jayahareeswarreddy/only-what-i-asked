@@ -1,0 +1,12 @@
+{
+  "name": "only-what-i-asked",
+  "description": "Keep coding agents to the change you asked for",
+  "owner": { "name": "jayahareeswarreddy" },
+  "plugins": [
+    {
+      "name": "only-what-i-asked",
+      "source": "./",
+      "description": "Checks the real diff for out-of-scope files, drive-by refactors, deleted comments and weakened tests"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Only what I asked"
+  short_description: "Keep changes to what the user asked for; check the diff for drive-by edits"
+  default_prompt: "Use $only-what-i-asked while making this change."
