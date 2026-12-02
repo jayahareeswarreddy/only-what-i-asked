@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # works under python -I
 
-from owia_core import gitio, scope as scope_mod  # noqa: E402
+from owia_core import checks, gitio, report, scope as scope_mod, tests_run  # noqa: E402
 
 SETUP_ERROR = 3
 
@@ -36,6 +36,7 @@ def cmd_start(args):
         allow_tests=args.allow_tests,
         test_cmd=args.test_cmd,
         baseline=gitio.snapshot(root),
+        tests_passed_at_start=tests_run.run_tests(args.test_cmd, root) if args.test_cmd else None,
         created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
     scope_mod.save(root, sc)
@@ -43,6 +44,8 @@ def cmd_start(args):
     print("Allowed to change: %s" % ", ".join(sc.allow))
     if sc.allow_new:
         print("Allowed to create: %s" % ", ".join(sc.allow_new))
+    if sc.test_cmd:
+        print("Tests at start: %s" % ("passing" if sc.tests_passed_at_start else "FAILING"))
     return 0
 
 
@@ -78,7 +81,23 @@ def cmd_status(args):
 
 
 def cmd_check(args):
-    raise NotImplementedError
+    root = _root()
+    sc = scope_mod.load(root)
+    head = gitio.snapshot(root)
+    changes = gitio.changed_files(root, sc.baseline, head)
+    hunks = {c.path: gitio.hunks(root, sc.baseline, head, c.path, c.old_path)
+             for c in changes if not c.binary and c.status != "D"}
+    limits = checks.Limits(args.max_hunks, args.max_removed, args.max_added)
+    findings = (checks.check_scope(changes, sc)
+                + checks.check_tests(changes, hunks, sc)
+                + checks.check_warnings(changes, hunks, limits))
+    if sc.test_cmd:
+        findings += tests_run.check_regression(sc.tests_passed_at_start,
+                                               tests_run.run_tests(sc.test_cmd, root))
+    stats = gitio.numstat(root, sc.baseline, head)
+    render = report.render_json if args.json else report.render_text
+    print(render(findings, sc, changes, stats))
+    return report.exit_code(findings)
 
 
 def build_parser():
