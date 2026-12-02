@@ -58,6 +58,12 @@ Details and fixes for each pattern: [references/patterns.md](skills/only-what-i-
 
 You need Python 3.8+ and git. There is nothing else to install.
 
+**Any agent** (Claude Code, Codex, Cursor, OpenCode and 75+ more, via [skills.sh](https://skills.sh)):
+
+```bash
+npx skills add jayahareeswarreddy/only-what-i-asked
+```
+
 **Claude Code** (plugin, every project):
 
 ```bash
