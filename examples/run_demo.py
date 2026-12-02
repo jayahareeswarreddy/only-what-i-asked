@@ -44,7 +44,8 @@ def sh(root, *args):
 def write(root, rel, text):
     p = Path(root) / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, encoding="utf-8", newline="\n")
+    with open(p, "w", encoding="utf-8", newline="\n") as fh:  # write_text(newline=) needs 3.10
+        fh.write(text)
 
 
 def main():
