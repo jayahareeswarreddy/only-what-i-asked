@@ -35,7 +35,7 @@ WARN   P5  utils.py:5  definition removed: legacy_round
 4 errors, 3 warnings
 ```
 
-That is real output. Reproduce it with `python examples/run_demo.py`.
+That is real output. Reproduce it with `python examples/run_demo.py`. For results from a real Claude Code agent, see [examples/real-agent-runs.md](examples/real-agent-runs.md).
 
 ## What it catches
 
@@ -87,7 +87,7 @@ Start a new agent session afterwards.
 
 ### Make it run on every edit (recommended)
 
-Agents decide for themselves when to load a skill, and on a small, "obvious" fix they often skip it. We tested this with Claude Code (Opus 5.5): without a rule, it fixed the bug without loading the skill in 2 of 2 runs. With this one line in the agent's instruction file, it used the skill, declared the scope, ran the check and reported the result:
+Agents decide for themselves when to load a skill, and on a small, "obvious" fix they often skip it. We tested this with Claude Code (Opus 5.5). With the skill installed and no rule, it used the skill in only 1 of 3 runs. With this one line in the agent's instruction file, it used the skill in 3 of 3 runs, declared the scope, ran the check and reported the result ([run log](examples/real-agent-runs.md)):
 
 ```markdown
 Before editing any file, use the only-what-i-asked skill: declare the scope, make the change, run its check, and resolve every finding.
