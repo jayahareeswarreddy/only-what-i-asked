@@ -165,3 +165,33 @@ class ReviewFixCliTests(unittest.TestCase):
         r = run_cli(root, "check")
         self.assertIn("line endings", r.stdout)
         self.assertNotIn("lines removed", r.stdout)
+
+
+class DeferredMinorTests(unittest.TestCase):
+    def test_stale_scope_warns(self):
+        root = started()
+        p = root / ".owia" / "scope.json"
+        data = json.loads(p.read_text(encoding="utf-8"))
+        data["created"] = "2020-01-01T00:00:00+00:00"
+        p.write_text(json.dumps(data), encoding="utf-8")
+        self.assertIn("hours ago", run_cli(root, "check").stdout)
+
+    def test_corrupt_scope_exit_3(self):
+        root = started()
+        (root / ".owia" / "scope.json").write_text("{broken", encoding="utf-8")
+        r = run_cli(root, "check")
+        self.assertEqual(r.returncode, 3)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_bracket_paths_are_literal(self):
+        root = make_repo({"a[1].py": "x = 1\n", "a1.py": "# keep me\ny = 1\n"})
+        run_cli(root, "start", "--task", "t", "--allow", "a[1].py")
+        write(root, "a[1].py", "x = 2\n")
+        write(root, "a1.py", "y = 1\n")
+        self.assertNotIn("a[1].py:1  comment removed", run_cli(root, "check").stdout)
+
+    def test_tracked_file_in_cache_dir_still_checked(self):
+        root = make_repo({"calc.py": CALC, "node_modules/lib/x.js": "module.exports = 1\n"})
+        run_cli(root, "start", "--task", "t", "--allow", "calc.py")
+        write(root, "node_modules/lib/x.js", "module.exports = 2\n")
+        self.assertIn("node_modules/lib/x.js", run_cli(root, "check").stdout)

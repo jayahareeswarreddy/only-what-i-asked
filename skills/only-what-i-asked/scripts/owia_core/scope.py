@@ -35,9 +35,16 @@ def save(root: Path, scope: Scope) -> None:
     path.write_text(json.dumps(asdict(scope), indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+class ScopeError(Exception):
+    pass
+
+
 def load(root: Path) -> Scope:
-    data = json.loads(_scope_file(root).read_text(encoding="utf-8"))
-    return Scope(**data)
+    text = _scope_file(root).read_text(encoding="utf-8")  # FileNotFoundError = no scope yet
+    try:
+        return Scope(**json.loads(text))
+    except (ValueError, TypeError):
+        raise ScopeError("the scope file .owia/scope.json is unreadable - run: owia.py start --task ... --allow ...")
 
 
 def ensure_excluded(root: Path) -> None:

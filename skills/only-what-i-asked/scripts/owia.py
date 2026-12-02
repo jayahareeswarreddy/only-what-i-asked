@@ -125,11 +125,21 @@ def _eol_changed(root, base, head):
     return {p for p, v in plain.items() if no_cr.get(p) != v}
 
 
+def _age_hours(created):
+    try:
+        return int((datetime.now(timezone.utc) - datetime.fromisoformat(created)).total_seconds() // 3600)
+    except (TypeError, ValueError):
+        return None
+
+
 def cmd_check(args):
     root = _root()
     sc = scope_mod.load(root)
     head = gitio.snapshot(root)
-    changes = [c for c in gitio.changed_files(root, sc.baseline, head) if not checks.is_artifact(c.path)]
+    all_changes = gitio.changed_files(root, sc.baseline, head)
+    # build/cache output the agent did not write on purpose; tracked files there are still checked
+    artifacts = {c.path for c in all_changes if c.status == "A" and checks.is_artifact(c.path)}
+    changes = [c for c in all_changes if c.path not in artifacts]
     hunks = {c.path: gitio.hunks(root, sc.baseline, head, c.path, c.old_path)
              for c in changes if not c.binary and c.status != "D"}
     limits = checks.Limits(args.max_hunks, args.max_removed, args.max_added)
@@ -140,8 +150,11 @@ def cmd_check(args):
         findings += tests_run.check_regression(sc.tests_passed_at_start,
                                                tests_run.run_tests(sc.test_cmd, root))
     stats = {p: v for p, v in gitio.numstat(root, sc.baseline, head, ignore_cr=True).items()
-             if not checks.is_artifact(p)}
+             if p not in artifacts}
     render = report.render_json if args.json else report.render_text
+    hours = _age_hours(sc.created)
+    if hours is not None and hours > 12 and not args.json:
+        print("Note: this scope was declared %d hours ago (%s). If this is a new task, run start again." % (hours, sc.task))
     print(render(findings, sc, changes, stats))
     return report.exit_code(findings)
 
@@ -202,7 +215,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except gitio.GitError as e:
+    except (gitio.GitError, scope_mod.ScopeError) as e:
         print("only-what-i-asked: %s" % e, file=sys.stderr)
         return SETUP_ERROR
     except FileNotFoundError:

@@ -149,7 +149,7 @@ def hunks(root: Path, base: str, head: str, path: str, old_path: Optional[str] =
         raw = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--ignore-cr-at-eol", *spec)
     else:
         raw = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--ignore-cr-at-eol",
-                   base, head, "--", path)
+                   base, head, "--", ":(literal)%s" % path)
     out: List[Hunk] = []
     cur = None
     old_no = new_no = 0
