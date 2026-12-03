@@ -92,18 +92,35 @@ def cmd_note(args):
 def cmd_revert(args):
     root = _root()
     sc = scope_mod.load(root)
+    refused = False
     for raw in args.paths:
         rel = _to_root_rel(raw, root)
         target = Path(root) / rel
-        if gitio.exists_in(root, sc.baseline, rel):
+        if not _inside(target, root):
+            print("refused: %s is outside the repository" % raw, file=sys.stderr)
+            refused = True
+        elif gitio.exists_in(root, sc.baseline, rel):
             gitio.restore(root, sc.baseline, rel)
             print("reverted to the state at start: %s" % rel)
-        elif target.exists():
+        elif not target.exists():
+            print("nothing to revert: %s" % rel)
+        elif gitio.is_ignored(root, rel):
+            # ignored files are never in the snapshot, so "not there at start" is unknown
+            print("refused: %s is ignored by git, so the check never saw it - leave it" % rel, file=sys.stderr)
+            refused = True
+        elif target.is_dir():
+            print("refused: %s is a folder - revert the files the check lists inside it" % rel, file=sys.stderr)
+            refused = True
+        else:
             target.unlink()
             print("removed (did not exist at start): %s" % rel)
-        else:
-            print("nothing to revert: %s" % rel)
-    return 0
+    return 1 if refused else 0
+
+
+def _inside(target, root):
+    root = Path(root).resolve()
+    t = target.resolve()
+    return t != root and root in t.parents
 
 
 def cmd_status(args):

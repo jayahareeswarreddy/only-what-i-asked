@@ -157,6 +157,21 @@ class ReviewFixCliTests(unittest.TestCase):
         self.assertIn("A  utils.py", git(root, "status", "--porcelain").replace("M  ", "A  "))
         self.assertEqual(run_cli(root, "check").returncode, 0)
 
+    def test_revert_never_deletes_outside_repo_ignored_or_folders(self):
+        root = make_repo({"calc.py": CALC, ".gitignore": ".env\n"})
+        outside = Path(tempfile.mkdtemp()) / "keep.txt"
+        outside.write_text("user file\n", encoding="utf-8")
+        write(root, ".env", "SECRET=1\n")
+        run_cli(root, "start", "--task", "t", "--allow", "calc.py")
+        (root / "newdir").mkdir()
+        write(root, "newdir/a.py", "x = 1\n")
+        r = run_cli(root, "revert", str(outside), "../" + outside.parent.name + "/keep.txt", ".env", "newdir")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertTrue(outside.exists())
+        self.assertTrue((root / ".env").exists())
+        self.assertTrue((root / "newdir" / "a.py").exists())
+        self.assertEqual(r.stderr.count("refused"), 4, r.stderr)
+
     def test_line_ending_rewrite_with_one_real_change(self):  # review I7
         body = "".join("v%d = %d\r\n" % (i, i) for i in range(200))
         root = make_repo({"a.py": body})

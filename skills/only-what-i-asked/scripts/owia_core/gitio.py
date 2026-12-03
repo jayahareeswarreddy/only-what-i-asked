@@ -184,3 +184,11 @@ def exists_in(root: Path, tree: str, path: str) -> bool:
 def restore(root: Path, tree: str, path: str) -> None:
     """Put one file back to its content in `tree`; the index is left alone."""
     _git(root, "restore", "--source=%s" % tree, "--worktree", "--", ":(literal)%s" % path)
+
+
+def is_ignored(root: Path, path: str) -> bool:
+    try:
+        _git(root, "check-ignore", "-q", "--", path)
+        return True
+    except GitError:  # exit 1: not ignored
+        return False
