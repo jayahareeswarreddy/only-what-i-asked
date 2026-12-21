@@ -1,6 +1,6 @@
 # Install the only-what-i-asked skill for every coding agent found in your home folder.
 #
-#   .\install.ps1                  # Claude Code, Codex, OpenClaw (whichever exist)
+#   .\install.ps1                  # Claude Code, Codex, Cursor, OpenClaw (whichever exist)
 #   .\install.ps1 -DryRun          # show what would happen
 #   .\install.ps1 -Target C:\dir   # install into C:\dir\only-what-i-asked instead
 #
@@ -26,6 +26,7 @@ if ($targets.Count -eq 0) {
     if ((Test-Path (Join-Path $HomeDir '.codex')) -or (Test-Path (Join-Path $HomeDir '.agents'))) {
         $targets += (Join-Path $HomeDir '.agents\skills')
     }
+    if (Test-Path (Join-Path $HomeDir '.cursor')) { $targets += (Join-Path $HomeDir '.cursor\skills') }
     if (Test-Path (Join-Path $HomeDir '.openclaw')) { $targets += (Join-Path $HomeDir '.openclaw\skills') }
     if ($targets.Count -eq 0) { $targets += (Join-Path $HomeDir '.agents\skills') }
 }
@@ -33,16 +34,12 @@ if ($targets.Count -eq 0) {
 foreach ($t in $targets) {
     $dest = Join-Path $t $Name
     if ($DryRun) { Write-Output "would install: $dest"; continue }
-    New-Item -ItemType Directory -Force -Path $t | Out-Null
-    if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
-    Copy-Item -Recurse $Src $dest
-    Get-ChildItem -Path $dest -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
+    foreach ($file in 'SKILL.md','agents/openai.yaml','references/patterns.md','scripts/owia.py','scripts/owia_core/__init__.py','scripts/owia_core/checks.py','scripts/owia_core/gitio.py','scripts/owia_core/report.py','scripts/owia_core/scope.py','scripts/owia_core/tests_run.py') {
+        $path = Join-Path $dest $file
+        New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $Src $file) -Destination $path -Force
+    }
     Write-Output "installed: $dest"
 }
-if (-not $DryRun) {
-    Write-Output 'Done. Start a new agent session to pick up the skill.'
-    Write-Output ''
-    Write-Output 'To make it run on every edit, add this line to ~/.claude/CLAUDE.md and/or ~/.codex/AGENTS.md:'
-    Write-Output '  Before editing any file, use the only-what-i-asked skill: declare the scope, make the change, run its check, and resolve every finding.'
-}
+if (-not $DryRun) { Write-Output 'Done. Start a new agent session to pick up the skill.' }
 exit 0

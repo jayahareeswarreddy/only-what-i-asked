@@ -19,6 +19,12 @@ def kinds(findings):
 
 
 class WarningTests(unittest.TestCase):
+    def test_behavior_flip(self):
+        for old, new in [("if x <= limit:", "if x < limit:"), ("return True", "return False"),
+                         ("if (x === y)", "if (x !== y)")]:
+            self.assertIn(("warn", 9), kinds(run("app.py", [h([(1, old)], [(1, new)])])))
+        self.assertFalse(run("app.py", [h([(1, 'return "a==b"')], [(1, 'return "a!=b"')])]))
+
     def test_clean_small_edit_is_silent(self):
         self.assertEqual(run("calc.py", [h([(3, "    return a+b")], [(3, "    return a + b + c")])]), [])
 

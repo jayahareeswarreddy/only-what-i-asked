@@ -42,6 +42,10 @@ These are the ways coding agents most often go beyond the task, collected from p
 **Looks like:** the old implementation stays behind `if False:`, `if (false)`, `if USE_LEGACY_PATH:`, or is commented out "just in case". A study of agent patches found that 29% of patches that passed the tests kept code the human fix deleted.
 **Fix:** delete the old code. Git keeps the history.
 
+## P9 - Condition or return flip (warn)
+
+Review isolated comparison changes and opposite Boolean returns in Python and JS/TS. For example, changing an inclusive limit to an exclusive one silently drops the boundary case. Confirm intent and exercise the boundary.
+
 ## Sources
 
 - Cursor forum: agent touches ~18 files when 1-2 expected - https://forum.cursor.com/t/linear-cursor-cloud-agent-sonnet-4-5-makes-overly-broad-edits-touches-18-files-when-only-1-2-expected/165633

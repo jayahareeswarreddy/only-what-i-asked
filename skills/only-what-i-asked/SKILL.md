@@ -66,7 +66,7 @@ End your reply to the user with:
 
 Run `python <skill dir>/scripts/owia.py status` at any time to see the current scope.
 
-## The 8 patterns it checks
+## The 9 patterns it checks
 
 | | Pattern | Level |
 |---|---|---|
@@ -78,5 +78,6 @@ Run `python <skill dir>/scripts/owia.py status` at any time to see the current s
 | P6 | Test deleted, assertion removed, skip/only marker added | error |
 | P7 | New file outside `--allow-new` (error); large net addition (warn) | error / warn |
 | P8 | Old code kept behind `if False`/legacy flag, or commented out | warn |
+| P9 | Single-line comparison or Boolean return flip | warn |
 
 Details and how to fix each: [references/patterns.md](references/patterns.md).

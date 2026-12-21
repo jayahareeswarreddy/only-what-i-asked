@@ -1,4 +1,4 @@
-"""Pattern checks over a diff. Patterns are numbered P1–P8 (see references/patterns.md)."""
+"""Pattern checks over a diff. Patterns are numbered P1–P9 (see references/patterns.md)."""
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -249,6 +249,24 @@ def check_warnings(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk
         removed = [(n, _norm(t)) for h in real for n, t in h.removed]
         added = [(n, _norm(t)) for h in real for n, t in h.added]
         added_stripped = {t.strip() for _, t in added}
+
+        # P9: high-signal single-line behavior flips even in allowed files.
+        if c.path.endswith((".py", ".js", ".jsx", ".ts", ".tsx")):
+            for h in real:
+                if len(h.removed) != 1 or len(h.added) != 1:
+                    continue
+                n, after = h.added[0]
+                before = h.removed[0][1].strip()
+                match = re.fullmatch(r"((?:if|while|return)\b[\w\s.()]*)(===|!==|==|!=|<=|>=|<|>)(.*)", before)
+                if not match:
+                    match = re.fullmatch(r"(return\s+)(True|False|true|false)(;?)", before)
+                if match:
+                    prefix, op, suffix = match.groups()
+                    pairs = [("===", "!=="), ("==", "!="), ("<=", "<"), (">=", ">"),
+                             ("True", "False"), ("true", "false")]
+                    opposite = next(y if x == op else x for x, y in pairs if op in (x, y))
+                    if prefix + opposite + suffix == after.strip():
+                        out.append(Finding(WARN, 9, c.path, n, "condition or return value changed - confirm intended behavior"))
 
         # P4: comments removed and not re-added anywhere in the file's edits
         prefixes = comment_prefixes(c.path)

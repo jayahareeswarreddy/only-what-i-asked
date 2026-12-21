@@ -51,10 +51,17 @@ That is real output. Reproduce it with `python examples/run_demo.py`. For result
 | P6 | Tests deleted, assertions removed, `skip`/`.only`/`xit` added | error | [It tried to delete all my tests](https://engineered.at/articles/that-time-it-tried-to-delete-all-my-tests) |
 | P7 | New files nobody asked for; big net additions | error / warn | [Over-engineering](https://codersera.com/blog/how-to-stop-claude-code-over-engineering-2026/) |
 | P8 | Old code kept behind `if False`/legacy flags, or commented out | warn | [29% of passing agent patches keep code the human fix deleted](https://arxiv.org/abs/2601.17581) |
+| P9 | Single-line comparison or Boolean return flip | warn | Review boundary and fallback changes |
 
 Details and fixes for each pattern: [references/patterns.md](skills/only-what-i-asked/references/patterns.md).
 
+## Behavior changes in allowed files
+
+P9 warns on isolated one-line edits such as `if count <= limit:` becoming `if count < limit:` or a Boolean return flipping. It checks Python and JS/TS files, including JSX and TSX. Multi-line logic still requires review.
+
 ## Install
+
+The local installers also detect Cursor in ~/.cursor. Reinstalling updates the shipped files and preserves unrelated files.
 
 You need Python 3.8+ and git. There is nothing else to install.
 
@@ -150,7 +157,7 @@ Prompt-based guards (rules files, [stop-that-shit](https://github.com/lennney/st
 
 ### My project isn't a git repo
 
-The checker needs git. The skill tells the agent to fall back to reviewing its diff by hand against the 8 patterns. Running `git init` once is usually easier.
+The checker needs git. The skill tells the agent to fall back to reviewing its diff by hand against the 9 patterns. Running `git init` once is usually easier.
 
 ### Will it be noisy?
 
@@ -166,6 +173,8 @@ python examples/run_demo.py
 CI runs on Linux, macOS and Windows. Issues and pull requests are welcome, especially new false-positive or false-negative cases. Please include a failing test.
 
 ## Part of a series
+
+- [who-broke-it-first](https://github.com/jayahareeswarreddy/who-broke-it-first) traces a regression to the first failing commit.
 
 Next in the series: [where-we-left-off](https://github.com/jayahareeswarreddy/where-we-left-off), which makes agents continue where you left off between sessions.
 - [break-the-loop](https://github.com/jayahareeswarreddy/break-the-loop): stops agents retrying the same failing fix

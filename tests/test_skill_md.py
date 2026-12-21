@@ -28,7 +28,7 @@ class SkillMdTests(unittest.TestCase):
 
     def test_patterns_reference(self):
         text = (SKILL / "references" / "patterns.md").read_text(encoding="utf-8")
-        for n in range(1, 9):
+        for n in range(1, 10):
             self.assertIn("P%d" % n, text)
 
 

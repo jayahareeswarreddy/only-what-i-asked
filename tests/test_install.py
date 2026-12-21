@@ -40,10 +40,10 @@ class InstallShTests(unittest.TestCase):
         self.assertFalse((home / ".claude" / "skills").exists())
 
     def test_install_copies_to_each_agent_found(self):
-        home = fake_home(".claude", ".codex", ".openclaw")
+        home = fake_home(".claude", ".codex", ".cursor", ".openclaw")
         r = run_sh(home)
         self.assertEqual(r.returncode, 0, r.stderr)
-        for d in (".claude/skills", ".agents/skills", ".openclaw/skills"):
+        for d in (".claude/skills", ".agents/skills", ".cursor/skills", ".openclaw/skills"):
             self.assertTrue((home / d / "only-what-i-asked" / "SKILL.md").exists(), d)
             self.assertTrue((home / d / "only-what-i-asked" / "scripts" / "owia.py").exists(), d)
 
@@ -52,13 +52,16 @@ class InstallShTests(unittest.TestCase):
         self.assertEqual(run_sh(home).returncode, 0)
         self.assertTrue((home / ".agents/skills/only-what-i-asked/SKILL.md").exists())
 
-    def test_reinstall_replaces_old_copy(self):
+    def test_reinstall_updates_skill_preserves_unmanaged_files(self):
         home = fake_home(".claude")
         run_sh(home)
         stale = home / ".claude/skills/only-what-i-asked/stale.txt"
         stale.write_text("x")
+        managed = stale.parent / "SKILL.md"
+        managed.write_text("outdated")
         run_sh(home)
-        self.assertFalse(stale.exists())
+        self.assertEqual(stale.read_text(), "x")
+        self.assertNotEqual(managed.read_text(), "outdated")
 
 
 @unittest.skipUnless(PWSH and os.name == "nt", "PowerShell not available")
