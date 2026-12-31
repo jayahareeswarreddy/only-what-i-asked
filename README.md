@@ -44,8 +44,8 @@ That is real output. Reproduce it with `python examples/run_demo.py`. For result
 | | Pattern | Level | Seen in the wild |
 |---|---|---|---|
 | P1 | Files changed, deleted or renamed outside the task | error | [Cursor: ~18 files touched for a 1-file task](https://forum.cursor.com/t/linear-cursor-cloud-agent-sonnet-4-5-makes-overly-broad-edits-touches-18-files-when-only-1-2-expected/165633) |
-| P2 | Scattered "improvements" and formatting-only edits inside an allowed file | warn | [Claude Code: unrequested modifications](https://claudeissues.com/issue/18695-bug-claude-code-makes-unrequested-modifications-outside-task-scope) |
-| P3 | Tests that passed before the edit fail after it | error | [Unrequested change took a page down](https://claudeissues.com/issue/83531-agent-makes-unrequested-out-of-scope-changes-one-took-a-working-page-down-and-cl) |
+| P2 | Scattered "improvements" and formatting-only edits inside an allowed file | warn | [Claude Code: unrequested modifications](https://github.com/anthropics/claude-code/issues/18695) |
+| P3 | Tests that passed before the edit fail after it | error | [Unrequested change took a page down](https://github.com/anthropics/claude-code/issues/83531) |
 | P4 | Comments deleted | warn | [Cursor deleted all the comments](https://dev.to/nedcodes/cursor-deleted-all-the-comments-in-my-file-30ad) |
 | P5 | Functions/classes removed, large deletions | warn | [Agent deletes code during small edits](https://discuss.ai.google.dev/t/agent-deletes-existing-code-while-making-small-edits/128804) |
 | P6 | Tests deleted, assertions removed, `skip`/`.only`/`xit` added; assertions swapped | error / warn | [It tried to delete all my tests](https://engineered.at/articles/that-time-it-tried-to-delete-all-my-tests) |
@@ -137,7 +137,7 @@ python skills/only-what-i-asked/scripts/owia.py check          # or --json for C
 
 ### Claude Code keeps changing files I didn't ask for. Will this stop it?
 
-It catches it every time and makes the agent undo it. Rules in `CLAUDE.md` alone are [often ignored](https://claudeissues.com/issue/6059-bug-fixing-frenzies-totally-not-follow-super-clear-and-restrictive-claude-md-and), because the agent grades its own work. Here a script grades it, from the actual diff.
+It catches it every time and makes the agent undo it. Rules in `CLAUDE.md` alone are [often ignored](https://github.com/anthropics/claude-code/issues/6059), because the agent grades its own work. Here a script grades it, from the actual diff.
 
 ### Cursor / Claude deleted my comments. Does it catch that?
 
