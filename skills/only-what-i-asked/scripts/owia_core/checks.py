@@ -1,5 +1,6 @@
 """Pattern checks over a diff. Patterns are numbered P1–P9 (see references/patterns.md)."""
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
@@ -107,6 +108,7 @@ def check_tests(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk]],
             out.append(Finding(ERROR, 6, c.path, None, "test file deleted"))
             continue
         removed_asserts, added_asserts = [], 0
+        added_code, replacement = Counter(), {}
         for h in hunks_by_path.get(c.path, []):
             for no, text in h.added:
                 if _SKIP.search(text):
@@ -114,10 +116,24 @@ def check_tests(changes: List[FileChange], hunks_by_path: Dict[str, List[Hunk]],
                                        "test skipped/focused: %s" % text.strip()))
                 if _is_assertion(text):
                     added_asserts += 1
-            removed_asserts += [(no, t) for no, t in h.removed if _is_assertion(t)]
+                    added_code["".join(text.split())] += 1
+            gone = [(no, t) for no, t in h.removed if _is_assertion(t)]
+            removed_asserts += gone
+            new_here = " | ".join(t.strip() for _, t in h.added if _is_assertion(t))
+            replacement.update((no, new_here) for no, _ in gone)
         excess = len(removed_asserts) - added_asserts
         for no, text in removed_asserts[:max(excess, 0)]:
             out.append(Finding(ERROR, 6, c.path, no, "assertion removed: %s" % text.strip()))
+        # The count above cannot tell a looser assertion from an equal one, so show every swap.
+        for i, (no, text) in enumerate(removed_asserts):
+            key = "".join(text.split())
+            if added_code[key]:  # same assertion, only moved or re-indented
+                added_code[key] -= 1
+            elif i >= excess:
+                now = replacement[no]
+                what = "now: %s" % now if now else "offset by an assertion added elsewhere"
+                out.append(Finding(WARN, 6, c.path, no, "assertion changed or removed: %s (%s) - "
+                                   "confirm the test is not weaker" % (text.strip(), what)))
     return out
 
 

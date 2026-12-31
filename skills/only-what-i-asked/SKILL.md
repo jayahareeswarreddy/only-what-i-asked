@@ -75,7 +75,7 @@ Run `python <skill dir>/scripts/owia.py status` at any time to see the current s
 | P3 | Tests passed before your edits and fail after | error |
 | P4 | Comment removed | warn |
 | P5 | Function/class removed, or a large deletion | warn |
-| P6 | Test deleted, assertion removed, skip/only marker added | error |
+| P6 | Test deleted, assertion removed, skip/only marker added (error); assertion swapped (warn) | error / warn |
 | P7 | New file outside `--allow-new` (error); large net addition (warn) | error / warn |
 | P8 | Old code kept behind `if False`/legacy flag, or commented out | warn |
 | P9 | Single-line comparison or Boolean return flip | warn |

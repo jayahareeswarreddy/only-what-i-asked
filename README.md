@@ -48,7 +48,7 @@ That is real output. Reproduce it with `python examples/run_demo.py`. For result
 | P3 | Tests that passed before the edit fail after it | error | [Unrequested change took a page down](https://claudeissues.com/issue/83531-agent-makes-unrequested-out-of-scope-changes-one-took-a-working-page-down-and-cl) |
 | P4 | Comments deleted | warn | [Cursor deleted all the comments](https://dev.to/nedcodes/cursor-deleted-all-the-comments-in-my-file-30ad) |
 | P5 | Functions/classes removed, large deletions | warn | [Agent deletes code during small edits](https://discuss.ai.google.dev/t/agent-deletes-existing-code-while-making-small-edits/128804) |
-| P6 | Tests deleted, assertions removed, `skip`/`.only`/`xit` added | error | [It tried to delete all my tests](https://engineered.at/articles/that-time-it-tried-to-delete-all-my-tests) |
+| P6 | Tests deleted, assertions removed, `skip`/`.only`/`xit` added; assertions swapped | error / warn | [It tried to delete all my tests](https://engineered.at/articles/that-time-it-tried-to-delete-all-my-tests) |
 | P7 | New files nobody asked for; big net additions | error / warn | [Over-engineering](https://codersera.com/blog/how-to-stop-claude-code-over-engineering-2026/) |
 | P8 | Old code kept behind `if False`/legacy flags, or commented out | warn | [29% of passing agent patches keep code the human fix deleted](https://arxiv.org/abs/2601.17581) |
 | P9 | Single-line comparison or Boolean return flip | warn | Review boundary and fallback changes |
@@ -145,7 +145,7 @@ Yes (P4). Any comment line removed and not re-added elsewhere in the file is fla
 
 ### My AI agent deleted or skipped my tests to make them pass
 
-That's P6, an error: deleted test files, removed assertions, and new `@pytest.mark.skip`, `it.skip`, `describe.only`, `xit`, `@Disabled`, `t.Skip` markers. With `--test-cmd`, it also catches tests that passed before the edit and fail after it (P3).
+That's P6, an error: deleted test files, removed assertions, and new `@pytest.mark.skip`, `it.skip`, `describe.only`, `xit`, `@Disabled`, `t.Skip` markers. An assertion line that is changed, or removed while another is added elsewhere in the file, is a warning that shows the old line, because the script cannot tell whether the new one is looser. Only lines that contain the assertion call are inspected, so an edit to an argument on a later line is not seen. With `--test-cmd`, it also catches tests that passed before the edit and fail after it (P3).
 
 ### Does it block edits before they happen?
 
@@ -161,7 +161,7 @@ The checker needs git. The skill tells the agent to fall back to reviewing its d
 
 ### Will it be noisy?
 
-Only four things are errors: out-of-scope files, unallowed new files, weakened tests, and broken tests. Everything else is a warning with a line number that the agent can justify in one sentence. A plain in-scope edit produces no output; the test suite guards that case.
+Only four things are errors: out-of-scope files, unallowed new files, removed or skipped tests, and broken tests. Everything else is a warning with a line number that the agent can justify in one sentence. A plain in-scope edit produces no output; the test suite guards that case.
 
 ## Development
 

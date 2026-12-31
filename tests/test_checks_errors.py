@@ -75,10 +75,39 @@ class TestFileTests(unittest.TestCase):
             f = check_tests([FileChange(path, "M")], {path: [hunk(added=[(3, marker)])]}, scope([path]))
             self.assertEqual([(x.level, x.pattern) for x in f], [("error", 6)], marker)
 
-    def test_assertion_rewritten_not_flagged(self):
+    def test_assertion_rewritten_is_warning(self):
         path = "tests/test_calc.py"
         h = hunk(removed=[(5, "    assert x == 1")], added=[(5, "    assert x == 2")])
-        self.assertEqual(check_tests([FileChange(path, "M")], {path: [h]}, scope([path])), [])
+        f = check_tests([FileChange(path, "M")], {path: [h]}, scope([path]))
+        self.assertEqual([(x.level, x.pattern, x.line) for x in f], [("warn", 6, 5)])
+
+    def test_looser_swap_shows_old_and_new(self):
+        path = "tests/test_calc.py"
+        h = hunk(removed=[(2, "    assert total() == 42")], added=[(2, "    assert total() is not None")])
+        f = check_tests([FileChange(path, "M")], {path: [h]}, scope([path]))
+        self.assertEqual([(x.level, x.pattern) for x in f], [("warn", 6)])
+        self.assertIn("assert total() == 42", f[0].message)
+        self.assertIn("assert total() is not None", f[0].message)
+
+    def test_removal_offset_elsewhere_in_file_is_warning(self):
+        path = "tests/test_calc.py"
+        hunks = [hunk(removed=[(2, "    assert total() == 42")], added=[(2, "    total()")]),
+                 hunk(removed=[(5, "    pass")], added=[(5, "    assert True")])]
+        f = check_tests([FileChange(path, "M")], {path: hunks}, scope([path]))
+        self.assertEqual([(x.level, x.pattern, x.line) for x in f], [("warn", 6, 2)])
+        self.assertIn("assert total() == 42", f[0].message)
+
+    def test_moved_or_respaced_assertion_not_flagged(self):
+        path = "tests/test_calc.py"
+        hunks = [hunk(removed=[(2, "    assert x==1")]),
+                 hunk(added=[(9, "        assert x == 1")])]
+        self.assertEqual(check_tests([FileChange(path, "M")], {path: hunks}, scope([path])), [])
+
+    def test_assertion_swap_allowed_when_task_is_tests(self):
+        path = "tests/test_calc.py"
+        h = hunk(removed=[(5, "    assert x == 1")], added=[(5, "    assert x")])
+        sc = scope([path], allow_tests=True)
+        self.assertEqual(check_tests([FileChange(path, "M")], {path: [h]}, sc), [])
 
     def test_skip_in_non_test_file_ignored(self):
         h = hunk(added=[(3, "if skip(item): continue")])

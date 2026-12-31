@@ -27,9 +27,10 @@ These are the ways coding agents most often go beyond the task, collected from p
 **Looks like:** a small edit that also removes a function, a class, or a large block. Agents sometimes rewrite a file and silently drop parts they did not need to touch.
 **Fix:** restore the code unless removing it was the task. Large deletions need a reason in your final message.
 
-## P6 - Weakening tests to get green (error)
+## P6 - Weakening tests to get green (error / warn)
 
 **Looks like:** a failing test is deleted, its assertions are removed, or it is marked `skip`, `xfail`, `.only`, `xit`, `@Disabled`, `t.Skip`.
+**Warning:** an assertion line was changed, or removed while another was added elsewhere in the file (`== 42` to `is not None`). Keep it only if the new check is at least as strict, or the request changed the expected behavior. Only lines that contain the assertion call are inspected, so check edits to multi-line assertions yourself.
 **Fix:** restore the test and fix the code instead. If the task is about the tests themselves, run `start` with `--allow-tests`.
 
 ## P7 - Over-engineering (error for new files, warn for size)
